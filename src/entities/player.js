@@ -2,20 +2,21 @@
 
 import { W, H, clamp } from "../utils/math.js";
 import { isPressed, isShift, isFiring } from "../core/input.js";
+import { PLAYER, PLAYER_SHOTS } from "../data/config.js";
 
 export function createPlayer() {
   return {
     x: W / 2,
-    y: H - 80,
-    w: 28,
-    h: 32,
-    speed: 5,
-    slowSpeed: 2,
+    y: H - PLAYER.startYOffset,
+    w: PLAYER.w,
+    h: PLAYER.h,
+    speed: PLAYER.speed,
+    slowSpeed: PLAYER.focusSpeed,
     fireTimer: 0,
-    fireRate: 5,
-    power: 1,
+    fireRate: PLAYER.fireRate,
+    power: PLAYER.initialPower,
     invincible: 0,
-    hitboxRadius: 2.5,
+    hitboxRadius: PLAYER.hitboxRadius,
     fired: false,
   };
 }
@@ -46,20 +47,23 @@ export function updatePlayer(state) {
 
 export function firePlayerBullets(state) {
   const p = state.player;
-  const pw = p.power;
   const bullets = state.playerBullets;
+  const baseY = p.y - p.h / 2;
 
-  bullets.push({ x: p.x, y: p.y - p.h / 2, vx: 0, vy: -12, w: 4, h: 14, dmg: 1 });
-  if (pw >= 2) {
-    bullets.push({ x: p.x - 10, y: p.y - p.h / 2 + 4, vx: -0.5, vy: -11, w: 3, h: 12, dmg: 1 });
-    bullets.push({ x: p.x + 10, y: p.y - p.h / 2 + 4, vx: 0.5,  vy: -11, w: 3, h: 12, dmg: 1 });
-  }
-  if (pw >= 3) {
-    bullets.push({ x: p.x - 18, y: p.y - p.h / 2 + 8, vx: -1.2, vy: -10, w: 3, h: 10, dmg: 1 });
-    bullets.push({ x: p.x + 18, y: p.y - p.h / 2 + 8, vx: 1.2,  vy: -10, w: 3, h: 10, dmg: 1 });
-  }
-  if (pw >= 4) {
-    bullets.push({ x: p.x - 6, y: p.y - p.h / 2, vx: 0, vy: -13, w: 5, h: 16, dmg: 2 });
-    bullets.push({ x: p.x + 6, y: p.y - p.h / 2, vx: 0, vy: -13, w: 5, h: 16, dmg: 2 });
+  // Always fire power-1 shots, then add per-level
+  for (let level = 1; level <= p.power; level++) {
+    const shots = PLAYER_SHOTS[level];
+    if (!shots) continue;
+    for (const s of shots) {
+      bullets.push({
+        x: p.x + s.dx,
+        y: baseY + s.dy,
+        vx: s.vx,
+        vy: s.vy,
+        w: s.w,
+        h: s.h,
+        dmg: s.dmg,
+      });
+    }
   }
 }

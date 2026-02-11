@@ -2,14 +2,16 @@
 
 import { H } from "../utils/math.js";
 import { getItemScore } from "../systems/score.js";
+import { ITEM, PLAYER } from "../data/config.js";
 
 export function spawnItem(state, x, y, type) {
-  state.items.push({ x, y, type, vy: 1.5, w: 16, h: 16, age: 0 });
+  state.items.push({ x, y, type, vy: ITEM.fallSpeed, w: ITEM.w, h: ITEM.h, age: 0 });
 }
 
 export function updateItems(state) {
   const items = state.items;
   const p = state.player;
+  const cr = ITEM.collectRadius;
 
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
@@ -19,10 +21,9 @@ export function updateItems(state) {
 
     const dx = it.x - p.x;
     const dy = it.y - p.y;
-    if (Math.abs(dx) < 20 && Math.abs(dy) < 20) {
+    if (Math.abs(dx) < cr && Math.abs(dy) < cr) {
       applyItemEffect(state, it.type);
       state.score += getItemScore(it.type);
-      // Particle spawn handled by game.js callback
       state._itemCollected = { x: it.x, y: it.y };
       items.splice(i, 1);
     }
@@ -32,19 +33,18 @@ export function updateItems(state) {
 function applyItemEffect(state, type) {
   switch (type) {
     case "power":
-      state.player.power = Math.min(4, state.player.power + 1);
+      state.player.power = Math.min(PLAYER.maxPower, state.player.power + 1);
       break;
     case "bomb":
-      state.bombs = Math.min(5, state.bombs + 1);
+      state.bombs = Math.min(PLAYER.maxBombs, state.bombs + 1);
       break;
     case "shield":
-      state.player.invincible = 180;
+      state.player.invincible = PLAYER.invincibleOnShield;
       break;
     case "life":
-      state.lives = Math.min(5, state.lives + 1);
+      state.lives = Math.min(PLAYER.maxLives, state.lives + 1);
       break;
     case "score":
-      // Score bonus already handled by getItemScore
       break;
   }
 }

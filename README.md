@@ -147,17 +147,60 @@
 
 ---
 
+## 📦 データドリブン設計
+
+### データ層とロジック層の分離
+
+ゲームバランス調整・楽曲編集・レベルデザイン変更を容易にするため、データ層をロジック層から完全分離しました。
+
+### データ層構造（`src/data/`）
+
+```
+src/data/
+├── config.js                — ゲームバランス定数（移動速度、弾速、ドロップ率など）
+├── bgm/
+│   ├── title.js             — タイトル画面BGM 音符データ
+│   ├── stage.js             — ステージBGM 音符データ
+│   └── boss.js              — ボス戦BGM 音符データ
+├── se/
+│   └── definitions.js       — SE パラメータ（周波数・音長・音色）
+└── waves/
+    ├── definitions.js       — Wave定義（7Wave × 敵出現タイミング・座標・パターン）
+    └── boss-patterns.js     — ボス弾幕パターン定義（5種 × 複数バリエーション）
+```
+
+### データドリブンのメリット
+
+| 変更したい内容 | 編集するファイル | コード変更不要 |
+|---------------|----------------|--------------|
+| プレイヤー移動速度 | `data/config.js` | ✓ |
+| 敵のHP・弾速 | `data/config.js` | ✓ |
+| アイテムドロップ率 | `data/config.js` | ✓ |
+| BGM メロディ | `data/bgm/*.js` | ✓ |
+| SE 音色・音長 | `data/se/definitions.js` | ✓ |
+| Wave構成・敵配置 | `data/waves/definitions.js` | ✓ |
+| ボス弾幕パターン | `data/waves/boss-patterns.js` | ✓ |
+
+**結果**: ゲームバランス調整は `data/config.js` の数値変更だけで完結。楽曲編集は音符配列の編集のみ。レベルデザインは `waves/` の定義変更だけで可能。
+
+---
+
 ## 🏗️ アーキテクチャ
 
 ### ES Modules 構成
 
-モノリシックな `game.js` (1039行) を責務ごとに分割し、ES Modules 化しました。
+モノリシックな `game.js` (1039行) を責務ごとに分割し、ES Modules 化しました。さらにデータ層を分離してメンテナンス性を向上。
 
 ### ディレクトリ構造
 
 ```
 src/
 ├── main.js                  — エントリポイント（モジュール統合）
+├── data/                    — データ層（ゲームバランス・楽曲・レベルデザイン）
+│   ├── config.js            — ゲームバランス定数
+│   ├── bgm/                 — BGM 音符データ（title/stage/boss）
+│   ├── se/                  — SE パラメータ定義
+│   └── waves/               — Wave定義・ボス弾幕パターン
 ├── audio/
 │   └── audio-manager.js     — Web Audio API サウンド生成・再生管理
 ├── core/
@@ -182,6 +225,10 @@ src/
 
 | モジュール | 責務 |
 |-----------|------|
+| **data/config** | ゲームバランス定数（速度・HP・ドロップ率など） |
+| **data/bgm/** | BGM 音符データ（title/stage/boss） |
+| **data/se/** | SE パラメータ定義（周波数・音長・音色） |
+| **data/waves/** | Wave定義・ボス弾幕パターン |
 | **audio/audio-manager** | Web Audio API による BGM/SE 生成・再生・音量制御 |
 | **core/game** | ゲームステート（title/playing/gameover）管理、メインループ |
 | **core/input** | キーボード入力イベント管理、キー状態保持 |
@@ -211,7 +258,8 @@ node --test tests/
 - **ゲームロジック**: Wave管理、スコア計算、衝突判定、弾幕パターン生成
 - **オーディオシステム**: AudioManager、BGM/SE再生、音量制御
 - **設定管理**: Settings UI、localStorage読み書き、設定復元
-- **94テスト全PASS** — リファクタリング後も動作保証
+- **データ層**: Config定数、BGM音符データ、SE定義、Wave定義、ボス弾幕パターン
+- **156テスト全PASS (94 + 新規62)** — データ分離リファクタリング後も動作保証
 
 Node.js の組み込みテストランナー（`node:test`）を使用。外部テストライブラリ不要。
 
@@ -237,6 +285,11 @@ index.html        — エントリポイント
 style.css         — UI スタイリング
 src/              — ES Modules ゲームロジック
 ├── main.js       — モジュール統合
+├── data/         — データ層（ゲームバランス・楽曲・レベルデザイン）
+│   ├── config.js     — ゲームバランス定数
+│   ├── bgm/          — BGM 音符データ
+│   ├── se/           — SE パラメータ
+│   └── waves/        — Wave定義・ボス弾幕パターン
 ├── audio/        — サウンドシステム
 ├── core/         — ゲームコア
 ├── entities/     — ゲームオブジェクト

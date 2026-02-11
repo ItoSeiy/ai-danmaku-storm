@@ -1,21 +1,22 @@
 // Central game state and orchestration logic
 
 import { W, H } from "../utils/math.js";
-import { loadHiScore, saveHiScore, getEnemyScore, getItemScore, getBulletCancelScore } from "../systems/score.js";
+import { PLAYER, BOMB, SHAKE, PARTICLES, DROP_RATES, STARS, GAME } from "../data/config.js";
+import { loadHiScore, saveHiScore, getEnemyScore, getBulletCancelScore } from "../systems/score.js";
 import { getSpawnsAtTime, isWaveCleared, getWaveBonus } from "../systems/wave.js";
 import { findBulletEnemyHits, findEnemyBulletPlayerHit, findEnemyBodyPlayerHit } from "../systems/collision.js";
 import { createPlayer, updatePlayer, firePlayerBullets } from "../entities/player.js";
-import { spawnEnemy, updateEnemies, fireEnemyPattern } from "../entities/enemy.js";
+import { spawnEnemy, updateEnemies } from "../entities/enemy.js";
 import { updatePlayerBullets, updateEnemyBullets } from "../entities/bullet.js";
 import { spawnItem, updateItems } from "../entities/item.js";
 
 // ---- Shared mutable game state ----
 export const state = {
-  mode: "title",   // title | playing | gameover | settings
+  mode: "title",
   score: 0,
   hiScore: loadHiScore(),
-  lives: 3,
-  bombs: 2,
+  lives: PLAYER.initialLives,
+  bombs: PLAYER.initialBombs,
   wave: 0,
   waveTimer: 0,
   waveCleared: false,
@@ -37,13 +38,16 @@ export const state = {
 // ---- Stars ----
 export function initStars() {
   state.stars = [];
-  for (let i = 0; i < 120; i++) {
+  const [spdMin, spdMax] = STARS.speedRange;
+  const [szMin, szMax] = STARS.sizeRange;
+  const [brMin, brMax] = STARS.brightnessRange;
+  for (let i = 0; i < STARS.count; i++) {
     state.stars.push({
       x: Math.random() * W,
       y: Math.random() * H,
-      speed: 0.5 + Math.random() * 2.5,
-      size: 0.5 + Math.random() * 1.5,
-      brightness: 0.3 + Math.random() * 0.7,
+      speed: spdMin + Math.random() * (spdMax - spdMin),
+      size: szMin + Math.random() * (szMax - szMin),
+      brightness: brMin + Math.random() * (brMax - brMin),
     });
   }
 }
@@ -57,10 +61,12 @@ export function updateStars() {
 
 // ---- Particles ----
 export function spawnParticles(x, y, color, count, sizeBase) {
+  const [lifeMin, lifeMax] = PARTICLES.lifeRange;
+  const [spdMin, spdMax] = PARTICLES.speedRange;
   for (let i = 0; i < count; i++) {
     const angle = Math.random() * Math.PI * 2;
-    const speed = 1 + Math.random() * 4;
-    const life = 20 + Math.random() * 20;
+    const speed = spdMin + Math.random() * (spdMax - spdMin);
+    const life = lifeMin + Math.random() * (lifeMax - lifeMin);
     state.particles.push({
       x, y,
       vx: Math.cos(angle) * speed,
@@ -68,7 +74,7 @@ export function spawnParticles(x, y, color, count, sizeBase) {
       life,
       maxLife: life,
       color,
-      size: (sizeBase || 2) + Math.random() * 3,
+      size: (sizeBase || PARTICLES.defaultSize) + Math.random() * PARTICLES.sizeRandom,
     });
   }
 }
@@ -78,14 +84,14 @@ export function updateParticles() {
     const p = state.particles[i];
     p.x += p.vx;
     p.y += p.vy;
-    p.vx *= 0.97;
-    p.vy *= 0.97;
+    p.vx *= PARTICLES.decay;
+    p.vy *= PARTICLES.decay;
     p.life--;
     if (p.life <= 0) state.particles.splice(i, 1);
   }
 }
 
-// ---- Audio callback (set by main.js) ----
+// ---- Audio callback ----
 let audioCallback = null;
 export function setAudioCallback(fn) { audioCallback = fn; }
 function emitAudio(event) { if (audioCallback) audioCallback(event); }
@@ -95,45 +101,46 @@ export function useBomb() {
   if (state.bombs <= 0) return;
   state.bombs--;
   for (const b of state.enemyBullets) {
-    spawnParticles(b.x, b.y, "#ffffff", 2);
+    spawnParticles(b.x, b.y, PARTICLES.bulletCancel.color, PARTICLES.bulletCancel.count);
     state.score += getBulletCancelScore();
   }
   state.enemyBullets.length = 0;
   for (const e of state.enemies) {
-    e.hp -= 10;
+    e.hp -= BOMB.damage;
   }
-  state.shakeTimer = 15;
-  state.shakeIntensity = 8;
-  spawnParticles(W / 2, H / 2, "#ffffff", 40, 5);
-  state.player.invincible = Math.max(state.player.invincible, 60);
+  state.shakeTimer = BOMB.shakeTimer;
+  state.shakeIntensity = BOMB.shakeIntensity;
+  spawnParticles(W / 2, H / 2, PARTICLES.bombFlash.color, PARTICLES.bombFlash.count, PARTICLES.bombFlash.size);
+  state.player.invincible = Math.max(state.player.invincible, PLAYER.invincibleOnBomb);
   emitAudio("bomb");
 }
 
 // ---- Destroy enemy ----
 function destroyEnemy(e, idx) {
   state.score += getEnemyScore(e.type);
-  spawnParticles(e.x, e.y, e.color, e.type === "boss" ? 60 : 15, e.type === "boss" ? 6 : 3);
-  state.shakeTimer = e.type === "boss" ? 30 : 8;
-  state.shakeIntensity = e.type === "boss" ? 12 : 4;
+  const pe = PARTICLES.enemyDestroy[e.type] || PARTICLES.enemyDestroy.small;
+  spawnParticles(e.x, e.y, e.color, pe.count, pe.size);
+  const sk = SHAKE.enemyDestroy[e.type] || SHAKE.enemyDestroy.small;
+  state.shakeTimer = sk.timer;
+  state.shakeIntensity = sk.intensity;
 
-  const roll = Math.random();
+  // Item drops from config
+  const dropConfig = DROP_RATES[e.type];
   if (e.type === "boss") {
-    spawnItem(state, e.x - 20, e.y, "power");
-    spawnItem(state, e.x + 20, e.y, "power");
-    spawnItem(state, e.x, e.y - 15, "bomb");
-    spawnItem(state, e.x, e.y + 15, "life");
-    spawnItem(state, e.x - 30, e.y + 10, "score");
-    spawnItem(state, e.x + 30, e.y + 10, "score");
+    for (const entry of dropConfig) {
+      for (const [ox, oy] of entry.offsets) {
+        spawnItem(state, e.x + ox, e.y + oy, entry.type);
+      }
+    }
     emitAudio("boss_defeat");
-  } else if (e.type === "medium") {
-    if (roll < 0.4) spawnItem(state, e.x, e.y, "power");
-    else if (roll < 0.55) spawnItem(state, e.x, e.y, "bomb");
-    else if (roll < 0.65) spawnItem(state, e.x, e.y, "score");
-    emitAudio("explosion");
   } else {
-    if (roll < 0.08) spawnItem(state, e.x, e.y, "power");
-    else if (roll < 0.12) spawnItem(state, e.x, e.y, "score");
-    else if (roll < 0.14) spawnItem(state, e.x, e.y, "shield");
+    const roll = Math.random();
+    for (const entry of dropConfig) {
+      if (roll < entry.threshold) {
+        spawnItem(state, e.x, e.y, entry.type);
+        break;
+      }
+    }
     emitAudio("explosion");
   }
 
@@ -144,11 +151,11 @@ function destroyEnemy(e, idx) {
 // ---- Player hit ----
 function playerHit() {
   state.lives--;
-  state.player.invincible = 120;
-  state.player.power = Math.max(1, state.player.power - 1);
-  state.shakeTimer = 20;
-  state.shakeIntensity = 10;
-  spawnParticles(state.player.x, state.player.y, "#ff4444", 30, 4);
+  state.player.invincible = PLAYER.invincibleOnHit;
+  state.player.power = Math.max(PLAYER.initialPower, state.player.power - 1);
+  state.shakeTimer = SHAKE.playerHit.timer;
+  state.shakeIntensity = SHAKE.playerHit.intensity;
+  spawnParticles(state.player.x, state.player.y, PARTICLES.playerHit.color, PARTICLES.playerHit.count, PARTICLES.playerHit.size);
   spawnItem(state, state.player.x, state.player.y - 40, "power");
   emitAudio("hit");
 
@@ -161,24 +168,20 @@ function playerHit() {
 export function processCollisions() {
   const s = state;
 
-  // Player bullets vs enemies
   const bulletHits = findBulletEnemyHits(s.playerBullets, s.enemies);
-  // Process in reverse bullet index order to splice safely
   const sortedHits = bulletHits.sort((a, b) => b.bulletIdx - a.bulletIdx);
   for (const hit of sortedHits) {
     const e = s.enemies[hit.enemyIdx];
     if (!e) continue;
     e.hp -= hit.dmg;
     s.playerBullets.splice(hit.bulletIdx, 1);
-    spawnParticles(hit.bx, hit.by, "#88ffff", 3);
+    spawnParticles(hit.bx, hit.by, PARTICLES.bulletHit.color, PARTICLES.bulletHit.count);
     if (e.hp <= 0) {
-      // Need to find current index since array may have shifted
       const currentIdx = s.enemies.indexOf(e);
       if (currentIdx !== -1) destroyEnemy(e, currentIdx);
     }
   }
 
-  // Enemy bullets vs player
   if (s.player.invincible <= 0) {
     const hitIdx = findEnemyBulletPlayerHit(
       s.enemyBullets, s.player.x, s.player.y, s.player.hitboxRadius
@@ -188,7 +191,6 @@ export function processCollisions() {
     }
   }
 
-  // Enemy body vs player
   if (s.player.invincible <= 0) {
     const bodyHit = findEnemyBodyPlayerHit(
       s.enemies, s.player.x, s.player.y, 6
@@ -220,11 +222,10 @@ export function updateWave() {
     s.score += getWaveBonus(s.wave);
     setTimeout(() => {
       if (s.mode === "playing") startWave(s.wave + 1);
-    }, 2000);
+    }, GAME.waveClearDelay);
   }
 }
 
-// ---- Wave start ----
 function startWave(n) {
   state.wave = n;
   state.waveTimer = 0;
@@ -236,8 +237,8 @@ export function startGame() {
   const s = state;
   s.mode = "playing";
   s.score = 0;
-  s.lives = 3;
-  s.bombs = 2;
+  s.lives = PLAYER.initialLives;
+  s.bombs = PLAYER.initialBombs;
   s.player = createPlayer();
   s.playerBullets = [];
   s.enemies = [];
@@ -275,7 +276,7 @@ export function update() {
   updateEnemyBullets(s);
   updateItems(s);
   if (s._itemCollected) {
-    spawnParticles(s._itemCollected.x, s._itemCollected.y, "#ffffff", 8);
+    spawnParticles(s._itemCollected.x, s._itemCollected.y, PARTICLES.itemCollect.color, PARTICLES.itemCollect.count);
     emitAudio("powerup");
     s._itemCollected = null;
   }

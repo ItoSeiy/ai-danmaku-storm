@@ -1,23 +1,23 @@
 // Pure score calculations — no DOM/Canvas dependency
 
-const ENEMY_SCORES = { small: 100, medium: 500, boss: 5000 };
-const ITEM_SCORES  = { power: 50, bomb: 50, shield: 50, life: 100, score: 1000 };
-const STORAGE_KEY  = "danmaku_hiscore";
+import { SCORE, GAME } from "../data/config.js";
+
+const STORAGE_KEY = "danmaku_hiscore";
 
 export function getEnemyScore(type) {
-  return ENEMY_SCORES[type] || 0;
+  return SCORE.enemy[type] || 0;
 }
 
 export function getItemScore(type) {
-  return ITEM_SCORES[type] || 0;
+  return SCORE.item[type] || 0;
 }
 
 export function getWaveBonus(wave) {
-  return 1000 * wave;
+  return GAME.waveBonusMultiplier * wave;
 }
 
 export function getBulletCancelScore() {
-  return 10;
+  return SCORE.bulletCancel;
 }
 
 export function loadHiScore() {

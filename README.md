@@ -115,23 +115,135 @@
 
 ---
 
+## 🔊 サウンドシステム
+
+### Web Audio API によるプログラム生成音
+
+外部サウンドファイル不要。すべての音声は Web Audio API でリアルタイム生成されるチップチューン風サウンドです。
+
+### BGM 3曲
+
+| BGM | 使用場面 | 特徴 |
+|-----|---------|------|
+| **Title** | タイトル画面 | 8小節ループのキャッチーなメロディ |
+| **Stage** | Wave 1-7 通常戦 | アップテンポな戦闘曲 |
+| **Boss** | ボス戦 | 緊張感のある重厚な楽曲 |
+
+### サウンドエフェクト（SE）6種以上
+
+- **Shot** — プレイヤー射撃音
+- **Explosion** — 敵撃破時の爆発音
+- **Hit** — プレイヤー被弾音
+- **PowerUp** — アイテム取得音
+- **BossWarning** — ボス登場警告音
+- **BossDefeat** — ボス撃破ファンファーレ
+
+### 設定画面
+
+- **BGM音量** — スライダーで0〜100%調整
+- **SE音量** — スライダーで0〜100%調整
+- **ミュートトグル** — ワンクリックで全音声ON/OFF
+- **localStorage自動保存** — 設定は永続化され、次回起動時に復元
+
+---
+
+## 🏗️ アーキテクチャ
+
+### ES Modules 構成
+
+モノリシックな `game.js` (1039行) を責務ごとに分割し、ES Modules 化しました。
+
+### ディレクトリ構造
+
+```
+src/
+├── main.js                  — エントリポイント（モジュール統合）
+├── audio/
+│   └── audio-manager.js     — Web Audio API サウンド生成・再生管理
+├── core/
+│   ├── game.js              — ゲームステート管理・メインループ
+│   └── input.js             — キーボード入力処理
+├── entities/
+│   ├── player.js            — プレイヤー機体（移動・射撃・被弾）
+│   ├── enemy.js             — 敵機体（AI・弾幕パターン）
+│   ├── bullet.js            — 弾丸（自機弾・敵弾）
+│   └── item.js              — パワーアップアイテム
+├── systems/
+│   ├── wave.js              — Wave管理・敵出現制御
+│   ├── collision.js         — 当たり判定処理
+│   └── score.js             — スコア計算・ハイスコア管理
+└── ui/
+    ├── renderer.js          — Canvas描画処理
+    ├── hud.js               — HUD（スコア・残機表示）
+    └── settings.js          — 設定画面UI
+```
+
+### 各モジュールの責務
+
+| モジュール | 責務 |
+|-----------|------|
+| **audio/audio-manager** | Web Audio API による BGM/SE 生成・再生・音量制御 |
+| **core/game** | ゲームステート（title/playing/gameover）管理、メインループ |
+| **core/input** | キーボード入力イベント管理、キー状態保持 |
+| **entities/player** | プレイヤー移動・射撃・被弾処理、パワーレベル管理 |
+| **entities/enemy** | 敵の移動・AI・弾幕パターン発射、ボス特殊挙動 |
+| **entities/bullet** | 弾丸の移動・衝突判定・画面外削除 |
+| **entities/item** | アイテムドロップ・移動・取得処理 |
+| **systems/wave** | Wave進行管理・敵出現タイミング制御・ループ難易度調整 |
+| **systems/collision** | 自機弾vs敵、敵弾vs自機、自機vs敵本体の当たり判定 |
+| **systems/score** | スコア加算・ハイスコア更新・localStorage保存 |
+| **ui/renderer** | Canvas 2D 描画（背景・エンティティ・エフェクト・画面） |
+| **ui/hud** | スコア・Wave・残機・ボム数表示 |
+| **ui/settings** | 設定画面UI・音量スライダー・localStorage連携 |
+
+---
+
+## 🧪 テスト
+
+### テスト実行方法
+
+```bash
+node --test tests/
+```
+
+### テストカバレッジ
+
+- **ゲームロジック**: Wave管理、スコア計算、衝突判定、弾幕パターン生成
+- **オーディオシステム**: AudioManager、BGM/SE再生、音量制御
+- **設定管理**: Settings UI、localStorage読み書き、設定復元
+- **94テスト全PASS** — リファクタリング後も動作保証
+
+Node.js の組み込みテストランナー（`node:test`）を使用。外部テストライブラリ不要。
+
+---
+
 ## 🔧 技術スタック
 
 | 技術 | 用途 |
 |------|------|
 | **HTML5 Canvas** | 480×720 ゲーム描画 |
+| **ES Modules** | モジュール分割アーキテクチャ |
+| **Web Audio API** | プログラム生成音（BGM・SE）、チップチューン風サウンド |
 | **Pure JavaScript** | ゲームロジック全体（外部ライブラリ不使用） |
 | **requestAnimationFrame** | 60fps ゲームループ |
 | **Canvas 2D API** | リアルタイム描画（自機・敵・弾幕・パーティクル） |
-| **localStorage** | ハイスコア永続化 |
+| **localStorage** | ハイスコア・音声設定永続化 |
 | **CSS** | UI オーバーレイ（スコア・残機・ボム表示） |
+| **Node.js Test Runner** | ユニットテスト（`node:test`） |
 
 ファイル構成:
 ```
-index.html   — エントリポイント
-style.css    — UI スタイリング
-game.js      — ゲームロジック（1039行）
-README.md    — 本ドキュメント
+index.html        — エントリポイント
+style.css         — UI スタイリング
+src/              — ES Modules ゲームロジック
+├── main.js       — モジュール統合
+├── audio/        — サウンドシステム
+├── core/         — ゲームコア
+├── entities/     — ゲームオブジェクト
+├── systems/      — ゲームシステム
+└── ui/           — UI・描画
+tests/            — Node.js ユニットテスト
+README.md         — 本ドキュメント
 ```
 
 ---

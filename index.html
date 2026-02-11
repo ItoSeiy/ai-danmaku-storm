@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>DANMAKU STORM - 弾幕シューティング</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas" width="480" height="720"></canvas>
+    <div id="ui-overlay">
+      <div id="score-display">SCORE: <span id="score">0</span></div>
+      <div id="hiscore-display">HI: <span id="hiscore">0</span></div>
+      <div id="wave-display">WAVE <span id="wave">1</span></div>
+      <div id="lives-display">LIVES: <span id="lives"></span></div>
+      <div id="bombs-display">BOMB: <span id="bombs"></span></div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

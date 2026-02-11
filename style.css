@@ -1,0 +1,47 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  font-family: 'Courier New', monospace;
+  overflow: hidden;
+}
+
+#game-container {
+  position: relative;
+  width: 480px;
+  height: 720px;
+}
+
+canvas {
+  display: block;
+  border: 2px solid #333;
+  background: #000;
+}
+
+#ui-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding: 8px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+  font-size: 14px;
+  color: #fff;
+  text-shadow: 0 0 6px rgba(0,200,255,0.8);
+  z-index: 10;
+}
+
+#score-display, #hiscore-display, #wave-display, #lives-display, #bombs-display {
+  white-space: nowrap;
+}
